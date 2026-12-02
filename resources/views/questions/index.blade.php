@@ -43,7 +43,7 @@
                         </td>
                         <td><span class="tag">{{ $question->type->label() }}</span></td>
                         <td><input class="order-input" aria-label="Порядок вопроса {{ $question->label }}" type="number" name="positions[{{ $question->id }}]" value="{{ $question->position }}" min="0" max="99999" required></td>
-                        <td><a class="link" href="{{ route('reports.answers', $question) }}">{{ $question->answers_count }} ↗</a></td>
+                        <td><a class="link" href="{{ route('reports.answers', $question) }}#all-answers">Ответы ({{ $question->answers_count }}) ↗</a></td>
                         <td><a class="link" href="{{ route('questions.edit', $question) }}">Изменить →</a></td>
                     </tr>
                 @endforeach

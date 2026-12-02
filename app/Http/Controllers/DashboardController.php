@@ -19,7 +19,13 @@ class DashboardController extends Controller
             ->selectRaw('DATE(created_at) as day, COUNT(*) as total')
             ->pluck('total', 'day');
 
+        $ageCounts = Player::query()->select('players.id')->withBirthDate()->toBase()->cursor()
+            ->map(fn ($row) => Player::ageFrom($row->birth_date))
+            ->filter(fn ($age) => $age !== null)
+            ->countBy()->collect()->sortKeys(SORT_NUMERIC);
+
         return view('dashboard', [
+            'ageCounts' => $ageCounts,
             'playerCount' => Player::count(),
             'answerCount' => Answer::answered()->count(),
             'questionCount' => Question::count(),
@@ -39,6 +45,8 @@ class DashboardController extends Controller
         $selected = $question ? $questions->firstWhere('id', $question->id) : $questions->first();
         $distribution = collect();
         $summary = null;
+        $responses = $selected?->answers()->answered()->with('player:id,nickname')
+            ->orderByDesc('player_id')->paginate(25)->fragment('all-answers');
 
         if ($selected && $selected->answers_count > 0) {
             $answers = $selected->answers()->answered();
@@ -55,6 +63,6 @@ class DashboardController extends Controller
             };
         }
 
-        return view('reports', compact('questions', 'playerCount', 'selected', 'distribution', 'summary'));
+        return view('reports', compact('questions', 'playerCount', 'selected', 'distribution', 'summary', 'responses'));
     }
 }

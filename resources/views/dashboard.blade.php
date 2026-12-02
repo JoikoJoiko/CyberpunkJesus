@@ -52,12 +52,25 @@
         <h2 id="charts-heading">Дашборды</h2>
         <a class="button secondary" href="{{ route('charts.create') }}">+ Диаграмма</a>
     </header>
-    @if($charts->isNotEmpty())
-        <div class="chart-grid">
-            @foreach($charts as $chart)
-                @include('charts.card')
-            @endforeach
-        </div>
-    @endif
+    <div class="chart-grid">
+        <section class="panel section-panel">
+            <header class="section-head"><div><h2>Возраст игроков</h2><p>Полных лет на сегодня</p></div></header>
+            @php($maxAgeCount = $ageCounts->max())
+            @forelse($ageCounts as $age => $count)
+                <div class="bar-row">
+                    <div><span>{{ $age }}</span><strong>{{ $count }}</strong></div>
+                    <div class="bar-track" aria-hidden="true"><span style="--percent: {{ 100 * $count / $maxAgeCount }}%"></span></div>
+                </div>
+            @empty
+                <div class="empty compact"><p>Пока нет анкет с датой рождения.</p></div>
+            @endforelse
+            @if($playerCount > $ageCounts->sum())
+                <p>Без рассчитанного возраста: {{ $playerCount - $ageCounts->sum() }}</p>
+            @endif
+        </section>
+        @foreach($charts as $chart)
+            @include('charts.card')
+        @endforeach
+    </div>
 </section>
 @endsection

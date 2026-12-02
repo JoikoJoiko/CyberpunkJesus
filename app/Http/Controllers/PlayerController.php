@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\ChangeLog;
-use App\Models\Answer;
 use App\Models\Player;
+use App\Models\PlayerServer;
 use App\Models\Question;
 use App\Models\QuestionBlock;
 use App\Models\Questionnaire;
@@ -13,6 +13,7 @@ use Dompdf\Dompdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -27,13 +28,10 @@ class PlayerController extends Controller
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
+            'sort' => ['nullable', 'in:latest,age_asc,age_desc'],
         ]);
-        $query = Player::query()->withCount(['answers' => fn ($query) => $query->answered()])
-            ->addSelect(['birth_date' => Answer::query()->select('answers.value')
-                ->join('questions', 'questions.id', '=', 'answers.question_id')
-                ->whereColumn('answers.player_id', 'players.id')
-                ->where('questions.code', Question::BIRTH_DATE_CODE)
-                ->limit(1)]);
+        $query = Player::query();
+        $sort = $filters['sort'] ?? 'latest';
         $search = $filters['q'] ?? '';
 
         if ($search !== '') {
@@ -44,9 +42,29 @@ class PlayerController extends Controller
             });
         }
 
-        $players = $query->latest('id')->paginate(15)->appends($filters);
+        $list = (clone $query)->withCount(['answers' => fn ($query) => $query->answered()])->withBirthDate()->latest('id');
+        if ($sort === 'latest') {
+            $players = $list->paginate(15);
+        } else {
+            // Sort completed years across the entire filtered list before taking the current page.
+            $ages = (clone $query)->select('players.id')->withBirthDate()->latest('id')->toBase()->cursor()
+                ->mapWithKeys(fn ($row) => [$row->id => Player::ageFrom($row->birth_date)])->collect()
+                ->sortBy(fn ($age) => $age === null ? PHP_INT_MAX : ($sort === 'age_asc' ? $age : -$age), SORT_NUMERIC);
+            $page = LengthAwarePaginator::resolveCurrentPage();
+            $ids = $ages->forPage($page, 15)->keys();
+            $rows = $list->whereKey($ids->all())->get()->keyBy('id');
+            $players = new LengthAwarePaginator(
+                $ids->map(fn ($id) => $rows->get($id))->filter()->values(),
+                $ages->count(),
+                15,
+                $page,
+                ['path' => $request->url()],
+            );
+        }
 
-        return view('players.index', compact('players', 'search'));
+        $players->appends($filters);
+
+        return view('players.index', compact('players', 'search', 'sort'));
     }
 
     public function create(): View
@@ -119,6 +137,7 @@ class PlayerController extends Controller
         $age = Player::ageFrom($answers->get($birthQuestion?->id)?->value);
         $rows = [
             ['label' => 'Ник', 'value' => $player->nickname, 'clarification' => null],
+            ['label' => 'Сервер', 'value' => $player->server, 'clarification' => null],
             ['label' => 'Возраст', 'value' => $age === null ? null : (string) $age, 'clarification' => null],
             ['label' => 'Дата опроса', 'value' => $player->interviewed_on?->format('d.m.Y'), 'clarification' => null],
             ['label' => 'Примечание', 'value' => $player->notes, 'clarification' => null],
@@ -172,13 +191,17 @@ class PlayerController extends Controller
         $age = Player::ageFrom($answers->get($birthQuestion?->id)?->value);
         $blocks = QuestionBlock::groupQuestions($questions);
 
-        return view('players.form', compact('player', 'revision', 'blocks', 'answers', 'age'));
+        $servers = PlayerServer::orderBy('name')->pluck('name');
+        $selectedServer = $player->exists ? $player->server : PlayerServer::defaultName();
+
+        return view('players.form', compact('player', 'revision', 'blocks', 'answers', 'age', 'servers', 'selectedServer'));
     }
 
     private function save(Request $request, ?Player $existing = null): RedirectResponse
     {
         $meta = $request->validate([
             'nickname' => ['nullable', 'string', 'max:100'],
+            'server' => ['nullable', 'string', 'max:100', 'exists:player_servers,name'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'interviewed_on' => ['nullable', ...QuestionType::Date->rules()],
             'questionnaire_revision' => ['required', 'integer'],
@@ -217,9 +240,14 @@ class PlayerController extends Controller
             }
             $validated = validator(['answers' => $input, 'clarifications' => $clarifications], $rules, [], $labels)->validate();
 
+            if (! $existing && ! array_key_exists('server', $meta)) {
+                $meta['server'] = PlayerServer::defaultName();
+            }
+
             $player->fill(array_intersect_key($meta, array_flip($player->getFillable())));
             $fields = array_values(array_intersect_key([
                 'nickname' => 'Ник',
+                'server' => 'Сервер',
                 'notes' => 'Примечание об игроке',
                 'interviewed_on' => 'Дата опроса',
             ], $player->getDirty()));

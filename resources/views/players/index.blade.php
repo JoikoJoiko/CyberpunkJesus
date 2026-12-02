@@ -3,25 +3,36 @@
 @section('content')
 <header class="page-head">
     <div><h1>Игроки<span>.</span></h1><p>Анкет в выборке: {{ $players->total() }}</p></div>
-    <a class="button primary" href="{{ route('players.create') }}">+ Новая анкета</a>
+    <div class="actions">
+        <a class="button secondary" href="{{ route('servers.index') }}">Серверы</a>
+        <a class="button primary" href="{{ route('players.create') }}">+ Новая анкета</a>
+    </div>
 </header>
 
 <form class="panel filters" method="get" action="{{ route('players.index') }}">
     <label>Поиск<input type="search" name="q" value="{{ $search }}" maxlength="100" placeholder="Ник или примечание"></label>
-    <button class="button secondary">Найти</button>
+    <label>Сортировка
+        <select name="sort">
+            <option value="latest" @selected($sort === 'latest')>Сначала новые анкеты</option>
+            <option value="age_asc" @selected($sort === 'age_asc')>Возраст ↑</option>
+            <option value="age_desc" @selected($sort === 'age_desc')>Возраст ↓</option>
+        </select>
+    </label>
+    <button class="button secondary">Применить</button>
 </form>
 
 <section class="panel" aria-label="Список игроков">
 @if($players->isNotEmpty())
     <div class="table-scroll" tabindex="0" role="region" aria-label="Таблица игроков">
         <table>
-            <thead><tr><th>Ник</th><th>Возраст</th><th>Дата опроса</th><th>Ответы</th><th><span class="sr-only">Действия</span></th></tr></thead>
+            <thead><tr><th>Ник</th><th>Сервер</th><th>Возраст</th><th>Дата опроса</th><th>Ответы</th><th><span class="sr-only">Действия</span></th></tr></thead>
             <tbody>
             @foreach($players as $player)
                 <tr>
                     <td><a class="row-title" href="{{ route('players.show', $player) }}">{{ $player->nickname ?? 'Без ника' }}</a>
                         @if($player->notes)<small class="row-note">{{ str($player->notes)->limit(85) }}</small>@endif
                     </td>
+                    <td>{{ $player->server ?? '—' }}</td>
                     <td>{{ \App\Models\Player::ageFrom($player->birth_date) ?? '—' }}</td>
                     <td>{{ $player->interviewed_on?->format('d.m.Y') ?? '—' }}</td>
                     <td>{{ $player->answers_count }}</td>

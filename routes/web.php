@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardChartController;
 use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\PlayerController;
+use App\Http\Controllers\PlayerServerController;
 use App\Http\Controllers\QuestionController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,6 +22,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/players/{player}/pdf', [PlayerController::class, 'pdf'])->name('players.pdf');
     Route::get('/players/{player}/docx', [PlayerController::class, 'docx'])->name('players.docx');
     Route::resource('players', PlayerController::class);
+    Route::get('/servers', [PlayerServerController::class, 'index'])->name('servers.index');
+    Route::post('/servers', [PlayerServerController::class, 'store'])->name('servers.store');
+    Route::put('/servers/default', [PlayerServerController::class, 'setDefault'])->name('servers.default');
     Route::put('/questions/blocks/order', [QuestionController::class, 'reorderBlocks'])->name('questions.blocks.order');
     Route::put('/questions/blocks/{block}/order', [QuestionController::class, 'reorderQuestions'])->name('questions.blocks.questions');
     Route::resource('questions', QuestionController::class)->except('show');
