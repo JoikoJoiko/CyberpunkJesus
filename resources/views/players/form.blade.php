@@ -19,6 +19,15 @@
         <div class="field-grid">
             <label>Ник<input type="text" name="nickname" maxlength="100" value="{{ old('nickname', $player->nickname) }}" placeholder="Например, PixelGhost"></label>
             <label>Дата опроса<input type="date" name="interviewed_on" min="1000-01-01" max="9999-12-31" value="{{ old('interviewed_on', $player->interviewed_on?->toDateString()) }}"></label>
+            <label>Сервер
+                <select name="server">
+                    <option value="">Не указан</option>
+                    @foreach($servers as $server)
+                        <option value="{{ $server }}" @selected(old('server', $selectedServer) === $server)>{{ $server }}</option>
+                    @endforeach
+                </select>
+                <a class="link" href="{{ route('servers.index') }}">Настроить список серверов ↗</a>
+            </label>
             <label class="wide">Примечание<textarea name="notes" rows="3" maxlength="5000">{{ old('notes', $player->notes) }}</textarea></label>
         </div>
     </section>
